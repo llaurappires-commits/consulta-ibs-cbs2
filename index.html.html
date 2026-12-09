@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta IBS/CBS por NCM</title>
+<meta name="claude:search" content="Ferramenta de consulta tributária que, a partir do NCM de um produto ou da descrição de um serviço, mostra os tratamentos de IBS e CBS previstos nos anexos da LC 214/2025 e no Decreto 12.955/2026, com CST, cClassTrib, redução e alíquotas para preencher a NF-e ou a NFS-e. A pessoa digita o código ou palavras, informa documento, data, regime e comprador, compara as hipóteses e copia os campos. Consulta de classificação tributária da reforma do consumo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: modelo de relatórios da Global Contábil — claro, direto, para o cliente e para a equipe.
+   IDEA: os cartões do relatório de situação fiscal aplicados à consulta: selo de status, título, números em destaque.
+   PICTURE: o formulário de consulta e a ficha de preenchimento da nota com os códigos em blocos grandes.
+   COLOUR and TYPE: fundo #eef3f8, cartões brancos, azul-marinho #0b3a66, tinta #1b2b3a, selos verde, vermelho e âmbar; Inter.
+   LAYOUT: coluna central de 980px; cabeçalho com logo, cartões empilhados, fonte no rodapé. */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f8,#0e1823);--card:light-dark(#ffffff,#15212d);--ink:light-dark(#1b2b3a,#e4ebf2);--navy:light-dark(#0b3a66,#8fc3f2);--mute:light-dark(#5a6b7c,#9aabbc);--line:light-dark(#e3eaf1,#243445);--soft:light-dark(#f4f7fa,#1b2937);--acc:light-dark(#0b3a66,#8fc3f2);--accd:light-dark(#0b3a66,#8fc3f2);--ok:light-dark(#1f7a3d,#5fd28a);--okb:light-dark(#e2f4e8,#173a26);--warn:light-dark(#7a5200,#f2c46b);--warnb:light-dark(#fff4d6,#3a2f12);--bad:light-dark(#b42318,#ff8f85);--badb:light-dark(#fde4e1,#4a1c18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;font-feature-settings:'tnum';overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,14px)}
+h1{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0;font-weight:700;letter-spacing:-.015em;color:var(--navy);text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+.mono,code{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.01em}
+.mute{color:var(--mute)}
+.card{background:var(--card);border-radius:16px;padding:clamp(18px,2.8vw,28px);box-shadow:0 1px 2px rgb(16 42 67/.06),0 4px 14px rgb(16 42 67/.04)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:30px 0 22px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+.top .who b{display:block;font-size:17px;font-weight:700}.top .who span{color:var(--mute);font-size:14.5px}
+.logo{background:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 1px 2px rgb(16 42 67/.06);flex:none}.logo img{display:block;height:44px;width:auto}
+@media(max-width:480px){.logo img{height:34px}}
+header p{margin:8px 0 0;max-width:70ch;color:var(--mute)}
+.tabs{display:inline-flex;gap:4px;background:var(--card);border-radius:12px;padding:5px;margin-top:20px;box-shadow:0 1px 2px rgb(16 42 67/.06)}
+.tabs button{font:600 15px Inter,sans-serif;border:0;border-radius:9px;padding:9px 16px;min-height:42px;background:none;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--navy);color:var(--card)}
+#load{margin-top:12px;font-size:14px;color:var(--mute)}
+#load .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:6px;max-width:320px}
+#load .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+</style>
+<header class="wrap">
+  <div class="top"><div class="who"><b>Global Contábil</b><span>Consulta tributária da reforma do consumo</span></div><div class="logo"><img src="logo.png" alt="Global Contábil" width="425" height="150"></div></div>
+  <h1>Consulta IBS/CBS por NCM e serviço</h1>
+  <p>Informe o produto (NCM) ou o serviço (item da LC 116, NBS) e veja os tratamentos previstos na LC 214/2025 e no Decreto 12.955/2026, com CST, cClassTrib, redução e alíquotas para preencher a nota.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tP" aria-selected="true">Produto (NCM)</button>
+    <button role="tab" id="tS" aria-selected="false">Serviço (NFS-e)</button>
+  </div>
+  <div id="load">Carregando tabelas oficiais…<div class="bar"><i id="lbar"></i></div></div>
+</header>
+
+<style>
+form{display:grid;gap:14px}
+label{display:grid;gap:5px;font-size:14px;font-weight:500}
+label .opt{font-weight:400;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:0;font-weight:400}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:64px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible,[role=option]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:560px){.g2{grid-template-columns:minmax(0,1fr)}}
+.srch{position:relative}
+.srch input{padding-left:38px}
+.srch svg{position:absolute;left:12px;top:13px;width:18px;height:18px;color:var(--mute);pointer-events:none}
+.ac{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgb(0 0 0/.14);max-height:360px;overflow:auto;padding:4px}
+.ac[hidden]{display:none}
+.ac div{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px}
+.ac div[aria-selected=true],.ac div:hover{background:var(--soft)}
+.ac b{font-weight:700;color:var(--navy)}
+.ac small{display:block;color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.b{font:600 15px Inter,sans-serif;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.b.p{background:var(--navy);color:var(--card);border-color:var(--navy)}
+.b.s{font-size:14px;min-height:38px;padding:7px 12px}
+.foot{font-size:13px;color:var(--mute);margin:12px 2px 0}
+</style>
+<main class="wrap" id="pProd">
+  <form class="card" id="fP" autocomplete="off">
+    <label for="q">NCM ou descrição oficial
+      <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" placeholder="Ex.: 9619.00.00 ou absorventes" role="combobox" aria-expanded="false" aria-controls="acP" aria-autocomplete="list" spellcheck="false">
+      <div class="ac" id="acP" role="listbox" hidden></div></div>
+      <span class="hint">Aceita os 8 dígitos com ou sem pontos, um prefixo (ex.: 0402) ou palavras da descrição oficial.</span>
+    </label>
+    <label for="dsc"><span>Descrição específica do produto <span class="opt">(opcional)</span></span>
+      <textarea id="dsc" placeholder="Ex.: fralda descartável infantil"></textarea>
+      <span class="hint">Usada para ordenar as hipóteses e entra no relatório. Não confirma nenhum benefício.</span>
+    </label>
+    <div class="g2">
+      <label for="dt"><span>Data da operação <span class="opt">(opcional)</span></span><input id="dt" type="date"></label>
+      <label for="doc">Documento fiscal<select id="doc"><option value="NFe">NF-e (modelo 55)</option><option value="NFCe">NFC-e (modelo 65)</option><option value="NFSe">NFS-e</option><option value="CTe">CT-e</option><option value="NF3e">NF3e (energia)</option><option value="NFCom">NFCom</option></select></label>
+      <label for="reg">Regime de quem emite<select id="reg"><option value="rr">Regime regular (Lucro Presumido ou Real)</option><option value="sn">Simples Nacional</option></select></label>
+      <label for="buy">Quem compra<select id="buy"><option value="">Não informado</option><option value="cf">Consumidor final (pessoa física)</option><option value="contrib">Contribuinte do IBS/CBS (regime regular)</option><option value="adm">Órgão da administração pública</option><option value="rural">Produtor rural não contribuinte</option><option value="tac">Transportador autônomo de carga (TAC)</option><option value="outro">Outro comprador</option></select></label>
+    </div>
+    <span class="hint">As respostas ordenam e sinalizam as hipóteses. Não substituem a prova documental de cada condição.</span>
+    <div class="btns"><button class="b p" type="submit">Consultar</button><button class="b" type="button" id="clr">Limpar e nova consulta</button></div>
+  </form>
+  <p class="foot">Apoio à pesquisa tributária. A aplicação depende da descrição real da mercadoria, das condições da operação, da vigência e do cumprimento dos requisitos legais.</p>
+  <div id="outP"></div>
+</main>
+
+<style>
+.res{display:grid;gap:14px;margin-top:18px}
+.kv{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:8px 16px;margin:12px 0 0;font-size:15px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+@media(max-width:520px){.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}}
+.code{font-weight:700;font-size:18px;color:var(--navy)}
+.banner{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:16px 20px;background:var(--card);box-shadow:0 1px 2px rgb(16 42 67/.06)}
+.banner.hit{background:var(--warnb);box-shadow:none}.banner.hit h3,.banner.hit p{color:var(--warn)}
+.banner h3{margin:0 0 2px;font-size:16.5px;font-weight:700}.banner p{margin:0;font-size:15px;color:var(--mute)}
+.fill .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--soft);border-radius:12px;padding:14px 16px}
+.big small{display:block;font-size:13.5px;color:var(--mute)}
+.big b{font-size:clamp(22px,3.2vw,28px);font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+@media(max-width:520px){.big{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.big div:last-child{grid-column:1/-1}}
+.warns{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px}
+.warns li{padding-left:22px;position:relative}
+.warns li::before{content:"";position:absolute;left:4px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.warns li.i::before{background:var(--mute)}
+</style>
+
+<style>
+.hyp{display:grid;gap:10px}
+.h{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card)}
+.h.dim{opacity:.62}
+.h .src{font-size:12.5px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.h .ttl{font-weight:500;margin:4px 0 6px}
+.h p{margin:0 0 8px;font-size:14.5px}
+mark{background:var(--warnb);color:inherit;border-radius:3px;padding:0 2px}
+.opts{display:grid;gap:8px;margin-top:8px}
+.o{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px}
+.o .c{font-weight:700;color:var(--navy)}
+.o .n{grid-column:1/-1;color:var(--mute);font-size:13.5px}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap;background:var(--soft)}
+.tag.ok{color:var(--ok);background:var(--okb)}.tag.ok::before{content:'✓ '}.tag.warn{color:var(--warn);background:var(--warnb)}.tag.bad{color:var(--bad);background:var(--badb)}.tag.bad::before{content:'! '}.tag.n{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+details.more{border-radius:14px;background:var(--card);padding:0 20px;box-shadow:0 1px 2px rgb(16 42 67/.06)}
+details.more summary{cursor:pointer;font-weight:500;padding:14px 0;min-height:44px}
+details.more[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px}
+details.more>div{padding-bottom:16px}
+.list{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14.5px}
+.empty{color:var(--mute);font-size:15px}
+.recent{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+
+<main class="wrap" id="pServ" hidden>
+  <form class="card" id="fS" autocomplete="off">
+    <label for="qs">Serviço: código ou descrição
+      <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="qs" placeholder="Ex.: 17.01, 170101, 1.1303.10.00 ou consultoria tributária" role="combobox" aria-expanded="false" aria-controls="acS" aria-autocomplete="list" spellcheck="false">
+      <div class="ac" id="acS" role="listbox" hidden></div></div>
+      <span class="hint">Aceita o item da LC 116 (17.01 ou 1701), o código de tributação nacional (6 dígitos), o NBS ou palavras da descrição.</span>
+    </label>
+    <p style="margin:0;font-size:14px;font-weight:500">Operação <span class="opt" style="font-weight:400;color:var(--mute)">(ajusta o indicador da operação)</span></p>
+    <div class="g2">
+      <label for="tps">Tipo<select id="tps"><option value="on">Onerosa (cobrada)</option><option value="no">Não onerosa</option></select></label>
+      <label for="adq">Adquirente<select id="adq"><option value="br">No país</option><option value="ex">No exterior</option></select></label>
+      <label for="dts"><span>Data da operação <span class="opt">(opcional)</span></span><input id="dts" type="date"></label>
+      <label for="regs">Regime de quem emite<select id="regs"><option value="rr">Regime regular (Lucro Presumido ou Real)</option><option value="sn">Simples Nacional</option></select></label>
+    </div>
+    <div class="btns"><button class="b p" type="submit">Consultar</button><button class="b" type="button" id="clrS">Limpar e nova consulta</button></div>
+  </form>
+  <p class="foot">As opções vêm da correlação item da LC 116 × NBS × indicador da operação (cIndOp) × cClassTrib e da tabela oficial de classificação do IBS/CBS. A escolha depende do serviço efetivamente prestado e das condições legais de cada código.</p>
+  <div id="outS"></div>
+</main>
+
+<section class="wrap" style="margin:18px auto 40px;display:grid;gap:12px">
+  <details class="more" id="recBox"><summary>Consultas recentes</summary><div class="recent" id="recent"></div></details>
+  <details class="more"><summary>Fonte e limites da consulta</summary><div>
+    <ul class="list" id="fontes">
+      <li>Tabela NCM oficial (Siscomex): <span id="vNcm">—</span>.</li>
+      <li>Tabela de CST e cClassTrib (Informe Técnico 2025.002 v1.71): <span id="vCct">—</span>.</li>
+      <li>LC 214/2025, texto compilado com a LC 227/2026: Anexos I a XIII e XV (o Anexo XIV, de medicamentos, foi revogado pela LC 227/2026) e art. 147.</li>
+      <li>Correlação item da LC 116 × NBS × cIndOp × cClassTrib: planilha Fiscal.io (200 itens, 896 combinações, com local de incidência e regra de variação do indicador), conferida com o DE>PARA divulgado em 22/10/2026 (895 das 896 combinações iguais).</li>
+      <li>Decreto 12.955/2026: Anexos IV e V (bens de capital com suspensão ou desoneração).</li>
+    </ul>
+    <p class="hint" style="margin-top:12px">As listas de NCM foram extraídas do texto legal por regras de leitura (códigos, posições, capítulos e exceções de cada item). Itens com descrição condicionada ("em conformidade com…", "destinados a…") exigem conferência do produto real. A ausência de tratamento ligado ao NCM não confirma tributação integral: há hipóteses que dependem da operação ou do adquirente.</p>
+  </div></details>
+  <p style="text-align:center;font-size:13px;color:var(--mute);margin:8px 0 0">Fontes: Tabela NCM (Siscomex), tabela de CST/cClassTrib, LC 214/2025, Decreto 12.955/2026 e correlação LC 116 × NBS · Global Contábil</p>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:rgb(11 27 43/.55);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
+.ov[hidden]{display:none}
+.mdl{background:var(--bg);border-radius:18px;max-width:900px;width:100%;padding:clamp(16px,3vw,28px);box-shadow:0 20px 60px rgb(0 0 0/.3)}
+.mdl .mh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.mdl .x{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--ink);min-width:44px;min-height:44px}
+.sn{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:8px}
+.sn input{width:110px;text-align:right}
+.dz{background:#fff;color:#14202c;border:1.5px solid #0b3a66;border-radius:4px;padding:14px;margin-top:16px;font:12px/1.35 Inter,sans-serif;position:relative;overflow:hidden;min-width:0}
+.dz .wm{position:absolute;right:-30px;bottom:120px;font-size:64px;font-weight:800;color:rgb(180 35 24/.08);transform:rotate(-28deg);pointer-events:none;white-space:nowrap}
+.dz .dh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid #9fb2c6;padding:10px 12px}
+.dz .dh img{height:40px;width:auto}
+.dz .dh h3{margin:0;font-size:18px;text-align:center}.dz .dh p{margin:2px 0 0;text-align:center;color:#5a6b7c;font-size:11.5px}
+.dz .dh .r{text-align:right;font-size:11.5px;color:#5a6b7c}.dz .dh .r b{color:#14202c;display:block;font-size:12.5px}
+.dz .sec{border-top:2px solid #14202c;margin-top:6px;padding-top:4px}
+.dz .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 6px}
+.dz .f{padding:3px 6px;border-radius:3px;min-height:30px}
+.dz .f small{display:block;font-size:10.5px;font-weight:700;color:#14202c}
+.dz .f span{display:block;font-size:12px;color:#14202c;overflow-wrap:anywhere}
+.dz .f.h{background:#dff4ec;outline:1px solid #47b892}
+.dz .f.t{background:#eef3f8;font-weight:800;font-size:12.5px;display:flex;align-items:center}
+.dz .w2{grid-column:span 2}.dz .w3{grid-column:span 3}.dz .w4{grid-column:1/-1}
+.dz ul{margin:4px 0 0;padding-left:16px}.dz li{margin:2px 0}
+.dz .ft{border-top:1px solid #14202c;margin-top:8px;padding-top:6px;color:#5a6b7c;font-size:11px}
+@media(max-width:620px){.dz .g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dz .w3,.dz .w2{grid-column:1/-1}.dz .dh{grid-template-columns:minmax(0,1fr)}.dz .dh .r,.dz .dh p,.dz .dh h3{text-align:left}}
+</style>
+<div class="ov" id="ov" hidden><div class="mdl" role="dialog" aria-modal="true" aria-labelledby="mdT">
+  <div class="mh"><div><h2 id="mdT">Visualizar na nota</h2><p class="mute" style="margin:0;font-size:14.5px">Simulação do DANFSe com os campos desta opção destacados. Os demais campos e os valores em R$ são preenchidos na emissão.</p></div><button class="x" id="mdX" aria-label="Fechar">×</button></div>
+  <div class="card" id="snBox" style="margin-top:14px;padding:16px 18px"><b style="font-size:15px">Alíquotas do optante <span class="mute" style="font-weight:400">(opcional)</span></b>
+    <p class="hint" style="margin:2px 0 0">Para optante do Simples, informe a CBS e o IBS da partilha do DAS na competência. Eles entram na simulação como alíquota e alíquota efetiva.</p>
+    <div class="sn"><label style="display:flex;align-items:center;gap:8px">CBS <input id="snC" inputmode="decimal" placeholder="0,00"> %</label><label style="display:flex;align-items:center;gap:8px">IBS <input id="snI" inputmode="decimal" placeholder="0,00"> % (total)</label></div></div>
+  <div class="btns" style="margin-top:14px"><button class="b p" id="pdfB" hidden>Baixar PDF</button><button class="b" id="cpN">Copiar campos da nota</button><span class="hint" id="pdfMsg" style="align-self:center"></span></div>
+  <div class="dz" id="dz"></div>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const fmtN=c=>c.length===8?`${c.slice(0,4)}.${c.slice(4,6)}.${c.slice(6)}`:c.length>4?`${c.slice(0,4)}.${c.slice(4)}`:c.length===4?`${c.slice(0,2)}.${c.slice(2)}`:c;
+const pct=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:4})+'%';
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const brDate=s=>s?s.split('-').reverse().join('/'):'';
+const KEY='consultaIBSCBS.v1';
+const RBSN={'0':'Não é receita bruta','1':'Receita bruta interna','2':'Receita bruta interna sem cálculo de IBS e CBS','3':'Receita bruta de exportação direta','4':'Receita bruta de exportação indireta','5':'Receita bruta de mercado interno e exportação','9':'Fornecimento incompatível com o Simples Nacional'};
+const cap=s=>{const t=String(s||'').toLowerCase();return (t.charAt(0).toUpperCase()+t.slice(1)).replace(/\b(ibs|cbs|ncm|sh|nbs|ti|tac)\b/g,m=>m.toUpperCase()).replace(/\(sessenta por cento\)|\(cem por cento\)/g,'').replace(/\s+/g,' ')};
+let S={recent:[]};try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let NODES,MAP,N8,R,CC,CCM,NF,NFR,ready=false;
+
+const DOCN={NFe:'NF-e',NFCe:'NFC-e',NFSe:'NFS-e',CTe:'CT-e',NF3e:'NF3e',NFCom:'NFCom'};
+const BUY={cf:'consumidor final',contrib:'contribuinte do regime regular',adm:'órgão da administração pública',rural:'produtor rural não contribuinte',tac:'transportador autônomo de carga',outro:'outro comprador'};
+const CONDT={adm:'Exige adquirente da administração pública (ou entidade indicada no artigo)',dif:'Operação sujeita a diferimento: confira os requisitos do adquirente',rural:'Exige adquirente produtor rural não contribuinte ou TAC',contrib:'Exige adquirente contribuinte no regime regular',socio:'Exige prestador com sócio brasileiro, nas condições do artigo'};
+const CONDOK={adm:['adm'],rural:['rural','tac'],contrib:['contrib'],dif:['contrib','rural'],socio:[]};
+const NATURE=[
+ {c:['200032','200009','200010','200053','200012'],p:['3002','3003','3004','3006'],t:'Medicamentos: redução de 60% para os registrados na Anvisa e redução a zero nas hipóteses do art. 146 (sem lista de NCM na lei)'},
+ {c:['200036'],p:['01','02','03','04','05','06','07','08','09','10','11','12','13','14','44'],t:'Produtos agropecuários, aquícolas, pesqueiros, florestais e extrativistas in natura (art. 137)'},
+ {c:['200015'],p:['8703'],t:'Automóveis de passageiros nacionais para taxistas e pessoas com deficiência (art. 149)'},
+ {c:['410008'],p:['4801','4802','4901','4902','4903','4904'],t:'Livros, jornais, periódicos e papel destinado à impressão (imunidade)'},
+ {c:['410009'],p:['8523'],t:'Fonogramas e videofonogramas musicais produzidos no Brasil (imunidade)'},
+ {c:['410011'],p:['7108'],t:'Ouro definido como ativo financeiro (imunidade)'}];
+const OPER=['410004','550001','410001','410003','410002','410014'];
+
+/* ---------- carga ---------- */
+async function getJSON(url,w,tot){
+  let r=await fetch(url).catch(()=>null);if(!r||!r.ok)r=await fetch(url.split('/').pop());if(!r.ok)throw new Error(url);
+  const rd=r.body.getReader();const ch=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;prog[w]=n;showProg(tot)}
+  const b=new Uint8Array(n);let o=0;for(const c of ch){b.set(c,o);o+=c.length}
+  return JSON.parse(new TextDecoder().decode(b));
+}
+const prog=[0,0,0];
+function showProg(tot){const n=prog[0]+prog[1]+prog[2];$('lbar').style.width=Math.min(100,n/tot*100)+'%';$('load').firstChild.textContent=`Carregando tabelas oficiais… ${(n/1048576).toFixed(1)} de ${(tot/1048576).toFixed(1)} MB`}
+Promise.all([getJSON('data/ncm.json',0,2.2e6),getJSON('data/regras.json',1,2.2e6),getJSON('data/nfse.json',2,2.2e6)]).then(([a,b,c])=>{
+  NF=c;NFR=c.linhas.map((r,i)=>({i,it:r[0],nbs:r[1],nd:r[2],io:r[3],cc:r[4],s:norm(r[0]+' '+r[0].replace('.','')+' '+r[1]+' '+r[1].replace(/\./g,'')+' '+r[2]+' '+c.itens[r[0]])}));
+  NODES=a.nodes;MAP=new Map(NODES.map(n=>[n[0],n]));
+  N8=NODES.filter(n=>n[0].length===8).map(n=>{
+    const anc=[2,4,5,6,7].map(l=>MAP.get(n[0].slice(0,l))).filter(Boolean);
+    return {c:n[0],d:n[1],n,anc,s:norm(fmtN(n[0])+' '+n[0]+' '+n[1]+' '+anc.map(x=>x[1]).join(' '))};
+  });
+  R=b.regras;CC=b.cclass;CCM=new Map(CC.map(x=>[x.c,x]));
+  $('vNcm').textContent=a.meta.ncm;$('vCct').textContent=b.meta.cct.replace('cClass ','versão de ');
+  $('load').hidden=true;ready=true;renderRecent();
+  const h=location.hash.slice(1);if(h==='servico')tab('S');
+}).catch(e=>{$('load').textContent='Não foi possível carregar as tabelas. Recarregue a página.'});
+
+/* ---------- abas ---------- */
+function tab(w){const p=w==='P';$('tP').setAttribute('aria-selected',p);$('tS').setAttribute('aria-selected',!p);$('pProd').hidden=!p;$('pServ').hidden=p;try{history.replaceState(null,'',p?location.pathname:'#servico')}catch(e){}}
+$('tP').onclick=()=>tab('P');$('tS').onclick=()=>tab('S');
+
+/* ---------- autocomplete NCM ---------- */
+let acSel=-1,acList=[],chosen=null;
+function searchNCM(q,lim=40){
+  const d=q.replace(/[\s.\-]/g,'');
+  if(/^\d+$/.test(d))return N8.filter(x=>x.c.startsWith(d)).slice(0,lim);
+  const t=norm(q).split(/\s+/).filter(w=>w.length>1);if(!t.length)return[];
+  const r=[];for(const x of N8){if(t.every(w=>x.s.includes(w)))r.push(x);if(r.length>=lim)break}return r;
+}
+function showAC(){
+  const q=$('q').value.trim();chosen=null;
+  if(!ready||q.length<2){$('acP').hidden=true;$('q').setAttribute('aria-expanded','false');return}
+  acList=searchNCM(q);acSel=-1;
+  if(!acList.length){$('acP').innerHTML='<div aria-disabled="true">Nenhum NCM encontrado</div>';}
+  else $('acP').innerHTML=acList.map((x,i)=>`<div role="option" id="o${i}" data-i="${i}"><b>${fmtN(x.c)}</b> ${esc(x.d.replace(/^[-\s]+/,''))}<small>${esc(x.anc.slice(-2).map(a=>a[1]).join(' › '))}</small></div>`).join('');
+  $('acP').hidden=false;$('q').setAttribute('aria-expanded','true');
+}
+let acT;$('q').addEventListener('input',()=>{clearTimeout(acT);acT=setTimeout(showAC,110)});
+$('q').addEventListener('keydown',e=>{
+  if($('acP').hidden)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acSel=Math.max(0,Math.min(acList.length-1,acSel+(e.key==='ArrowDown'?1:-1)));[...$('acP').children].forEach((c,i)=>c.setAttribute('aria-selected',i===acSel));$('acP').children[acSel]?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'&&acSel>=0){e.preventDefault();pick(acSel)}
+  else if(e.key==='Escape'){$('acP').hidden=true}
+});
+$('acP').addEventListener('mousedown',e=>{const o=e.target.closest('[data-i]');if(o){e.preventDefault();pick(+o.dataset.i)}});
+$('q').addEventListener('blur',()=>setTimeout(()=>{$('acP').hidden=true},150));
+function pick(i){chosen=acList[i];$('q').value=fmtN(chosen.c);$('acP').hidden=true;runP()}
+
+/* ---------- regras ---------- */
+function year(){const v=$('dt').value||today();return +v.slice(0,4)}
+function rates(cc,y){
+  if(/Sem alíquota/i.test(cc.tipo))return {txt:'Sem alíquota: não há destaque de IBS/CBS nesta hipótese',eff:null};
+  if(!/Padrão/i.test(cc.tipo))return {txt:`Alíquota do regime específico (${cc.tipo}). Confira o artigo indicado.`,eff:null};
+  const fC=1-cc.pC/100,fI=1-cc.pI/100;
+  if(y<=2026)return {base:'CBS 0,9% · IBS UF 0,1% · IBS Mun 0%',eff:`CBS ${pct(0.9*fC)} · IBS UF ${pct(0.1*fI)} · IBS Mun 0%`};
+  if(y<=2028)return {base:'CBS: alíquota de referência − 0,1 p.p. · IBS UF 0,05% · IBS Mun 0,05%',eff:`CBS: referência − 0,1 p.p.${cc.pC?` × ${pct(100-cc.pC)}`:''} · IBS UF ${pct(0.05*fI)} · IBS Mun ${pct(0.05*fI)}`};
+  const f={2029:10,2030:20,2031:30,2032:40}[y]||100;
+  return {base:`CBS: referência · IBS: ${f}% da referência (UF + Mun)`,eff:cc.pC||cc.pI?`Referências reduzidas em ${pct(cc.pC)} (CBS) e ${pct(cc.pI)} (IBS)`:'Referências sem redução'};
+}
+function check(cc,cond,ctx){
+  const st=[];let lvl=0;
+  if(!cc.docs.includes(ctx.doc)){st.push(['bad',`Não admitido na ${DOCN[ctx.doc]}`]);lvl=2}
+  const d=ctx.date;if(d&&(cc.ini&&d<cc.ini||cc.fim&&d>cc.fim)){st.push(['bad','Fora da vigência do cClassTrib']);lvl=2}
+  if(cond){
+    if(!ctx.buy){st.push(['warn',CONDT[cond]]);lvl=Math.max(lvl,1)}
+    else if((CONDOK[cond]||[]).includes(ctx.buy))st.push(['ok','Comprador compatível'])
+    else{st.push(['bad',CONDT[cond]]);lvl=2}
+  }
+  if(!lvl&&!cond)st.push(['ok',`Admitido na ${DOCN[ctx.doc]}`]);
+  return {st,lvl};
+}
+function hl(text,words){
+  let t=esc(text);if(!words.length)return t;
+  const n=norm(t);const marks=[];
+  for(const w of words){let i=0;while((i=n.indexOf(w,i))>=0){marks.push([i,i+w.length]);i+=w.length}}
+  if(!marks.length)return t;marks.sort((a,b)=>a[0]-b[0]);
+  let o='',p=0;for(const [a,b] of marks){if(a<p)continue;o+=t.slice(p,a)+'<mark>'+t.slice(a,b)+'</mark>';p=b}return o+t.slice(p);
+}
+
+/* ---------- consulta de produto ---------- */
+let cur=null;
+function ctxP(){return {doc:$('doc').value,date:$('dt').value,reg:$('reg').value,buy:$('buy').value,dsc:$('dsc').value.trim()}}
+function runP(){
+  if(!ready)return;
+  const raw=$('q').value.trim(),d=raw.replace(/[\s.\-]/g,'');
+  let x=chosen&&chosen.c===d?chosen:null;
+  if(!x&&/^\d{8}$/.test(d))x=N8.find(n=>n.c===d)||null;
+  if(!x){const r=searchNCM(raw,2);if(r.length===1)x=r[0]}
+  if(!x){$('outP').innerHTML=`<div class="res"><div class="banner"><div><h3>${/^\d+$/.test(d)&&d.length!==8?'Informe os 8 dígitos do NCM':'NCM não localizado'}</h3><p>${/^\d+$/.test(d)?'O código não está na tabela NCM vigente. Confira o número ou escolha uma opção da lista.':'Escolha um código na lista que aparece enquanto você digita.'}</p></div></div></div>`;return}
+  const ctx=ctxP();const words=norm(ctx.dsc).split(/[^a-z0-9]+/).filter(w=>w.length>3);
+  const hits=(R.hits[x.c]||[]).map(i=>{
+    const it=R.itens[i],an=R.anexos[it.k];
+    const opts=(R.cct[it.k]||[]).map(c=>{const cc=CCM.get(c);const cond=R.cond[it.k][c];return {cc,cond,...check(cc,cond,ctx)}}).sort((a,b)=>a.lvl-b.lvl);
+    const lvl=Math.min(...opts.map(o=>o.lvl));const sc=words.filter(w=>norm(it.t).includes(w)).length;
+    return {it,an,opts,lvl,sc};
+  }).sort((a,b)=>a.lvl-b.lvl||b.sc-a.sc);
+  const nat=NATURE.filter(n=>n.p.some(p=>x.c.startsWith(p)));
+  cur={x,ctx,hits,nat,sel:null};
+  const best=hits.find(h=>h.lvl===0)||hits.find(h=>h.lvl===1);
+  cur.sel=best?{h:best,o:best.opts[0]}:null;
+  renderP();
+  S.recent=[{t:'P',q:x.c,l:fmtN(x.c)+' · '+x.d.replace(/^[-\s]+/,'').slice(0,40)},...S.recent.filter(r=>!(r.t==='P'&&r.q===x.c))].slice(0,8);save();renderRecent();
+}
+function vig(x,date){const [di,df]=[x.n[2],x.n[3]];const toISO=s=>s.split('/').reverse().join('-');const ok=!date||(date>=toISO(di)&&date<=toISO(df));return {ok,txt:`${di} a ${df==='31/12/9999'?'atual':df}`}}
+function fillCard(){
+  const {x,ctx,hits,sel}=cur;const y=year();
+  const cc=sel?sel.o.cc:CCM.get('000001');const r=rates(cc,y);
+  const title=sel?`Como preencher a ${DOCN[ctx.doc]} — ${esc(sel.h.an.f)}${sel.h.it.i?', item '+esc(sel.h.it.i):''}`:`Como preencher a ${DOCN[ctx.doc]} — tributação integral (padrão)`;
+  const red=cc.pI===cc.pC?(cc.pI?pct(cc.pI):'Sem redução'):`IBS ${pct(cc.pI)} · CBS ${pct(cc.pC)}`;
+  const w=[];
+  if(!sel&&hits.length)w.push(['','Há hipóteses ligadas ao NCM, mas nenhuma está compatível com os dados informados. Veja abaixo.']);
+  if(!sel)w.push(['','Padrão quando nenhum tratamento diferenciado se aplica. Confira antes as hipóteses que dependem do adquirente ou da operação.']);
+  if(sel&&sel.o.cond)w.push(['',CONDT[sel.o.cond]]);
+  if(y<=2026)w.push(['','Em 2026 (fase de teste), IBS e CBS são destacados na nota e o recolhimento é dispensado para quem cumpre as obrigações acessórias (LC 214/2025, art. 348).']);
+  if(ctx.reg==='sn')w.push(['i','Optante do Simples Nacional: CST e cClassTrib seguem a mesma tabela; o IBS e a CBS são recolhidos no DAS, pela partilha do anexo, salvo opção pelo regime regular. O CSOSN continua nos campos do ICMS. Confira na nota técnica vigente desde quando o grupo IBS/CBS é exigido do optante.']);
+  const fields=`CST IBS/CBS: ${cc.cst}\ncClassTrib: ${cc.c}\nRedução (pRedAliq): ${red}\n${r.eff?'Alíquota efetiva ('+y+'): '+r.eff:r.txt}`;
+  cur.fields=fields;
+  return `<div class="card fill"><div class="top"><h2>${title}</h2><button class="b s" data-copy="fields">Copiar campos</button></div>
+  <p class="mute" style="margin:2px 0 0;font-size:14.5px">${esc(cc.nome)}</p>
+  <div class="big"><div><small>CST IBS/CBS</small><b>${cc.cst}</b></div><div><small>cClassTrib</small><b>${cc.c}</b></div><div><small>Redução (pRedAliq)</small><b>${esc(red)}</b></div></div>
+  <dl class="kv"><dt>Tratamento</dt><dd>${esc(cc.dcst)}</dd>
+  ${r.base?`<dt>Alíquotas ${y} (pCBS / pIBSUF / pIBSMun)</dt><dd class="mono">${esc(r.base)}</dd><dt>Alíquota efetiva (após a redução)</dt><dd class="mono">${esc(r.eff)}</dd>`:`<dt>Alíquotas ${y}</dt><dd>${esc(r.txt)}</dd>`}
+  <dt>Tipo de receita no Simples (tpRBSN)</dt><dd>${esc(cc.rbsn)} · ${esc(RBSN[cc.rbsn]||'')}</dd>
+  ${cc.art?`<dt>Fundamento</dt><dd>LC 214/2025, ${esc(cc.art)}${cc.link?` · <a href="${esc(cc.link)}" style="color:var(--accd)">texto da lei</a>`:''}</dd>`:''}</dl>
+  <ul class="warns">${w.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')}</ul></div>`;
+}
+function renderP(){
+  const {x,ctx,hits,nat}=cur;const v=vig(x,ctx.date);
+  const words=norm(ctx.dsc).split(/[^a-z0-9]+/).filter(w=>w.length>3);
+  const id=`<div class="card"><h2>Identificação do produto</h2><dl class="kv">
+    <dt>NCM</dt><dd class="code">${fmtN(x.c)}</dd><dt>Descrição oficial</dt><dd>${esc(x.d.replace(/^[-\s]+/,''))}</dd>
+    <dt>Classificação</dt><dd>${x.anc.map(a=>esc(a[1])).join(' › ')}</dd>
+    <dt>Situação</dt><dd>${v.ok?'Código vigente':'<span class="tag bad">Fora da vigência na data informada</span>'}</dd><dt>Vigência</dt><dd>${v.txt} · ${esc(x.n[4])}</dd>
+    ${ctx.dsc?`<dt>Descrição informada</dt><dd>${esc(ctx.dsc)}</dd>`:''}</dl></div>`;
+  const ban=hits.length?`<div class="banner hit"><div><h3>${hits.length} hipótese${hits.length>1?'s':''} de tratamento diferenciado ligada${hits.length>1?'s':''} a este NCM</h3><p>Compare a descrição legal e as condições de cada uma. O vínculo com o NCM não confirma, sozinho, que o tratamento se aplica.</p></div></div>`
+    :`<div class="banner"><div><h3>Sem redução de IBS/CBS ligada a este NCM</h3><p>Nenhum anexo da LC 214 nem do decreto cita este código. A nota usa o preenchimento padrão abaixo, a menos que a venda se encaixe numa hipótese que dependa do comprador ou da operação.</p></div></div>`;
+  const hy=hits.length?`<div class="card"><h2>Tratamentos encontrados (${hits.length})</h2><p class="mute" style="margin:0 0 12px;font-size:14.5px">Ordenados pelos dados informados. Escolha a hipótese que corresponde à operação para atualizar o preenchimento.</p><div class="hyp">${hits.map((h,hi)=>`
+    <div class="h${h.lvl===2?' dim':''}"><div class="src"><span>${esc(h.an.f)}${h.it.i?' · item '+esc(h.it.i):''}</span>${h.lvl===0?'<span class="tag ok">Compatível</span>':h.lvl===1?'<span class="tag warn">Depende de condição</span>':'<span class="tag bad">Incompatível com os dados</span>'}</div>
+    <div class="ttl">${esc(cap(h.an.t))}</div>
+    ${h.it.tab?`<p class="mute">${esc(cap(h.it.tab))}</p>`:''}
+    <p>${hl(h.it.t,words)}</p>
+    ${h.it.x.length?`<p class="mute" style="font-size:13.5px">O item exclui: ${h.it.x.map(fmtN).join(', ')}.</p>`:''}
+    ${h.it.nota?`<p class="mute" style="font-size:13px">${esc(h.it.nota)}</p>`:''}
+    <div class="opts">${h.opts.map((o,oi)=>`<div class="o"><span><span class="c">CST ${o.cc.cst} · ${o.cc.c}</span> · ${o.cc.pI?'redução de '+pct(o.cc.pI):'sem redução'}</span>
+      <button class="b s" data-use="${hi}:${oi}"${cur.sel&&cur.sel.h===h&&cur.sel.o===o?' aria-pressed="true" style="border-color:var(--acc)"':''}>${cur.sel&&cur.sel.h===h&&cur.sel.o===o?'Em uso':'Usar no preenchimento'}</button>
+      <span class="n">${esc(o.cc.nome)}</span><span class="chips" style="grid-column:1/-1">${o.st.map(([c,t])=>`<span class="tag ${c}">${esc(t)}</span>`).join('')}</span></div>`).join('')}</div></div>`).join('')}</div></div>`:'';
+  const natB=nat.length?`<div class="card"><h2>Hipóteses pela natureza do produto</h2><p class="mute" style="margin:0 0 10px;font-size:14.5px">Não há lista de NCM na lei para estes tratamentos, mas o capítulo do código sugere conferir:</p><ul class="list">${nat.map(n=>`<li>${esc(n.t)} — cClassTrib ${n.c.join(', ')}</li>`).join('')}</ul></div>`:'';
+  const op=`<details class="more"><summary>Hipóteses que dependem da operação, não do NCM</summary><div><ul class="list">${OPER.map(c=>CCM.get(c)).filter(Boolean).map(c=>`<li><span class="mono">CST ${c.cst} · ${c.c}</span> — ${esc(c.nome)}${c.art?` (LC 214, ${esc(c.art)})`:''}</li>`).join('')}</ul></div></details>`;
+  $('outP').innerHTML=`<div class="res">${id}${ban}${fillCard()}${hy}${natB}${op}<div class="btns"><button class="b" data-copy="report">Copiar relatório da consulta</button></div></div>`;
+}
+function report(){
+  const {x,ctx,hits}=cur;const L=[];
+  L.push('CONSULTA IBS/CBS — '+new Date().toLocaleString('pt-BR'));
+  L.push(`NCM ${fmtN(x.c)} — ${x.d.replace(/^[-\s]+/,'')}`,'Classificação: '+x.anc.map(a=>a[1]).join(' › '));
+  if(ctx.dsc)L.push('Descrição informada: '+ctx.dsc);
+  L.push(`Documento: ${DOCN[ctx.doc]} · Data: ${brDate(ctx.date)||'não informada'} · Regime: ${ctx.reg==='sn'?'Simples Nacional':'Regime regular'} · Comprador: ${BUY[ctx.buy]||'não informado'}`,'');
+  L.push('PREENCHIMENTO SELECIONADO',cur.fields,'');
+  L.push(`TRATAMENTOS LIGADOS AO NCM (${hits.length})`);
+  hits.forEach(h=>{L.push(`- ${h.an.f}${h.it.i?' item '+h.it.i:''}: ${h.it.t}`);h.opts.forEach(o=>L.push(`   CST ${o.cc.cst} / ${o.cc.c} (${o.cc.pI}% red.) — ${o.st.map(s=>s[1]).join('; ')}`))});
+  if(!hits.length)L.push('Nenhum tratamento diferenciado ligado ao NCM nas fontes consultadas.');
+  L.push('','Fontes: Tabela NCM ('+$('vNcm').textContent+'); cClassTrib ('+$('vCct').textContent+'); LC 214/2025 e Decreto 12.955/2026.','Apoio à pesquisa: confirme descrição, condições, vigência e documentos antes de emitir a nota.');
+  return L.join('\n');
+}
+
+/* ---------- serviço ---------- */
+const fmtNbs=s=>s.replace(/\./g,'');
+const itemOf=q=>{const d=q.replace(/\s/g,'');let m=d.match(/^(\d{1,2})[.,](\d{2})$/);if(m)return m[1].padStart(2,'0')+'.'+m[2];
+  m=d.match(/^(\d{2})(\d{2})(\d{2})?$/);if(m&&(d.length===4||d.length===6))return m[1]+'.'+m[2];return null};
+function parseS(q){
+  const d=q.replace(/\s/g,''),it=itemOf(q);
+  if(it&&NF.itens[it])return {item:it};
+  const nb=d.replace(/\./g,'');
+  if(/^1\d{3,8}$/.test(nb)&&(d.includes('.')||nb.length>=7))return {nbs:nb};
+  return {words:norm(q).split(/\s+/).filter(w=>w.length>1)};
+}
+function suggestS(q){
+  const p=parseS(q),out=[];
+  if(p.item){out.push({t:'item',it:p.item});return out}
+  if(p.nbs){const seen=new Set();for(const r of NFR)if(fmtNbs(r.nbs).startsWith(p.nbs)&&!seen.has(r.nbs+r.it)){seen.add(r.nbs+r.it);out.push({t:'nbs',r});if(out.length>=30)break}return out}
+  const w=p.words;if(!w.length)return out;
+  for(const [it,d] of Object.entries(NF.itens))if(w.every(x=>norm(it+' '+d).includes(x)))out.push({t:'item',it});
+  for(const r of NFR)if(out.length<40&&w.every(x=>r.s.includes(x))&&!w.every(x=>norm(r.it+' '+NF.itens[r.it]).includes(x)))out.push({t:'nbs',r});
+  return out.slice(0,40);
+}
+let acSL=[],acSS=-1,chosenS=null;
+function showACS(){
+  const q=$('qs').value.trim();chosenS=null;
+  if(!ready||q.length<2){$('acS').hidden=true;return}
+  acSL=suggestS(q);acSS=-1;
+  $('acS').innerHTML=acSL.length?acSL.map((x,i)=>x.t==='item'?`<div role="option" data-s="${i}"><small style="display:inline;font-size:11.5px">Item LC 116</small> <b>${x.it}</b><small>${esc(NF.itens[x.it])}</small></div>`:`<div role="option" data-s="${i}"><small style="display:inline;font-size:11.5px">NBS</small> <b>${x.r.nbs}</b> ${esc(x.r.nd)}<small>Item ${x.r.it} · ${esc(NF.itens[x.r.it])}</small></div>`).join(''):'<div aria-disabled="true">Nada encontrado</div>';
+  $('acS').hidden=false;$('qs').setAttribute('aria-expanded','true');
+}
+let acST;$('qs').addEventListener('input',()=>{clearTimeout(acST);acST=setTimeout(showACS,110)});
+$('qs').addEventListener('keydown',e=>{
+  if($('acS').hidden)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acSS=Math.max(0,Math.min(acSL.length-1,acSS+(e.key==='ArrowDown'?1:-1)));[...$('acS').children].forEach((c,i)=>c.setAttribute('aria-selected',i===acSS));$('acS').children[acSS]?.scrollIntoView({block:'nearest'})}
+  else if(e.key==='Enter'&&acSS>=0){e.preventDefault();pickS(acSS)}else if(e.key==='Escape')$('acS').hidden=true;
+});
+$('acS').addEventListener('mousedown',e=>{const o=e.target.closest('[data-s]');if(o){e.preventDefault();pickS(+o.dataset.s)}});
+$('qs').addEventListener('blur',()=>setTimeout(()=>{$('acS').hidden=true},150));
+function pickS(i){const x=acSL[i];chosenS=x;$('qs').value=x.t==='item'?x.it:x.r.nbs;$('acS').hidden=true;runS()}
+function annexOf(nbs){const n=fmtNbs(nbs);return R.itens.filter(it=>it.s.some(s=>n.startsWith(fmtNbs(s))))}
+let curS=null;
+function runS(){
+  if(!ready)return;
+  const q=$('qs').value.trim(),out=$('outS');$('acS').hidden=true;
+  if(q.length<2){out.innerHTML='';return}
+  let item=null,nbs=null;
+  if(chosenS){if(chosenS.t==='item')item=chosenS.it;else{item=chosenS.r.it;nbs=chosenS.r.nbs}}
+  else{const p=parseS(q);if(p.item)item=p.item;else if(p.nbs){const r=NFR.find(r=>fmtNbs(r.nbs).startsWith(p.nbs));if(r){item=r.it;nbs=fmtNbs(r.nbs)===p.nbs?r.nbs:null;if(!nbs)$('qs').value=r.nbs}}else{const s=suggestS(q);if(s.length===1){item=s[0].t==='item'?s[0].it:s[0].r.it;nbs=s[0].t==='nbs'?s[0].r.nbs:null}else if(s.length){showACS();out.innerHTML=`<div class="res"><div class="banner"><div><h3>${s.length} resultado${s.length>1?'s':''} para “${esc(q)}”</h3><p>Escolha o item ou o NBS na lista aberta acima do campo.</p></div></div>${cctFallback(q)}</div>`;return}}}
+  if(!item){out.innerHTML=`<div class="res"><div class="banner"><div><h3>Serviço não localizado</h3><p>Confira o item da LC 116, o código de tributação nacional ou o NBS, ou busque por palavras.</p></div></div>${cctFallback(q)}</div>`;return}
+  curS={item,nbs};renderS();
+  S.recent=[{t:'S',q:nbs||item,l:(nbs?'NBS '+nbs:'Item '+item)+' · '+NF.itens[item].slice(0,36)},...S.recent.filter(r=>!(r.t==='S'&&r.q===(nbs||item)))].slice(0,8);save();renderRecent();
+}
+function cctFallback(q){
+  const t=norm(q).split(/\s+/).filter(w=>w.length>2);if(!t.length)return'';
+  const ccs=CC.filter(c=>c.docs.includes('NFSe')&&t.every(w=>norm(c.nome+' '+c.desc+' '+(c.art||'')).includes(w))).slice(0,12);
+  if(!ccs.length)return'';const y=yearS();
+  return `<div class="card"><h2>cClassTrib admitidos na NFS-e com “${esc(q)}”</h2><div class="opts" style="margin-top:10px">${ccs.map(c=>optCard(c,y,'')).join('')}</div></div>`;
+}
+function yearS(){return +(($('dts').value||today()).slice(0,4))}
+function optCard(cc,y,base,key){
+  const r=rates(cc,y),d=$('dts').value,vig=!(d&&(cc.ini&&d<cc.ini||cc.fim&&d>cc.fim));
+  const red=cc.pI===cc.pC?(cc.pI?pct(cc.pI):'Sem redução'):`IBS ${pct(cc.pI)} · CBS ${pct(cc.pC)}`;
+  const txt=`${base}CST IBS/CBS: ${cc.cst}\ncClassTrib: ${cc.c}\nRedução (pRedAliq): ${red}\n${r.eff?'Alíquota efetiva ('+y+'): '+r.eff:r.txt}`;
+  return `<div class="o"><span><span class="c">CST ${cc.cst} · ${cc.c}</span> · ${esc(red==='Sem redução'?'sem redução':'redução '+red)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="b s" data-copytxt="${esc(txt)}">Copiar campos</button>${key?`<button class="b s" data-nota="${key}">Visualizar na nota</button>`:''}</span>
+  <span class="n">${esc(cc.nome)}${cc.art?' · LC 214, '+esc(cc.art):''}</span><span class="n mono">${esc(r.eff?'Alíquota efetiva '+y+': '+r.eff:r.txt)}</span>
+  <span class="chips" style="grid-column:1/-1">${cc.docs.includes('NFSe')?'<span class="tag ok">Admitido na NFS-e</span>':'<span class="tag bad">Não admitido na NFS-e</span>'}${vig?'':'<span class="tag bad">Fora da vigência</span>'}</span></div>`;
+}
+const IORULE=['1001','1003','1005'];
+function indOp(io){
+  const on=$('tps').value==='on',ex=$('adq').value==='ex';
+  const [c0,l0]=io[0];const g=c0.slice(0,4),rest=io.slice(1).map(x=>x[0]);
+  if(IORULE.includes(g)&&c0.endsWith('01')){
+    const c=!on?String(+g+1).padStart(4,'0')+'01':ex?g+'02':c0;
+    return {c,loc:l0,note:!on?'Ajustado para operação não onerosa, pela regra de variação do indicador.':ex?'Ajustado para adquirente no exterior, pela regra de variação do indicador.':'',rest};
+  }
+  return {c:c0,loc:l0,rest,note:(!on||ex)?'A correlação não traz a variação deste indicador para operação não onerosa ou adquirente no exterior. Confira na tabela de indicadores da operação.':''};
+}
+function renderS(){
+  const {item,nbs}=curS,y=yearS(),sn=$('regs').value==='sn',ct=item.replace('.','');
+  const rows=NFR.filter(r=>r.it===item);
+  const head=`<div class="card"><p class="mute" style="margin:0;font-size:13px">ITEM ${item} DA LC 116</p><h2 style="margin-top:4px">${esc(NF.itens[item])}</h2>
+    <p style="margin:6px 0 0;font-size:15px">Código de tributação nacional: <b class="mono">${ct}</b> + 2 dígitos do subitem na lista nacional da NFS-e</p></div>`;
+  const r26=rates({tipo:'Padrão',pC:0,pI:0},y);
+  const on=$('tps').value==='on',ex=$('adq').value==='ex';
+  const opn=(!on||ex)?`<div class="banner"><div><h3>${!on?'Operação não onerosa':'Adquirente no exterior'}</h3><p>${!on?'Confira se há incidência: operações não onerosas sem previsão de tributação usam o cClassTrib 410999; doações e brindes têm códigos próprios (410003, 410026).':'Confira se é exportação de serviço: os cClassTrib 410004 e 410027 tratam de exportações de serviços e bens imateriais.'}</p></div></div>`:'';
+  const al=`<div class="banner"><div><h3>Alíquotas ${y} (pCBS / pIBSUF / pIBSMun)</h3><p class="mono" style="color:var(--ink)">${esc(r26.base)}</p><p>${y<=2026?'Em 2026 (fase de teste), IBS e CBS são destacados na nota e o recolhimento é dispensado para quem cumpre as obrigações acessórias (LC 214/2025, art. 348). ':''}${sn?'Optante do Simples Nacional: CST e cClassTrib são os mesmos do regime regular; o IBS e a CBS vêm da partilha do DAS, salvo opção pelo regime regular. Confira a partir de quando o grupo IBS/CBS é exigido na NFS-e do optante.':'Alíquotas do regime regular, antes de redução.'}</p></div></div>`;
+  const opts=rows.map(r=>{
+    const an=annexOf(r.nbs),ccs=r.cc.map(c=>CCM.get(c)).filter(Boolean);
+    const io=indOp(r.io);
+    const base=`cTribNac: ${ct} + subitem\ncNBS: ${fmtNbs(r.nbs)} (${r.nbs})\ncIndOp: ${io.c}${io.loc?' ('+io.loc+')':''}\n`;
+    return `<details class="more nb" data-f="${esc(norm(r.nbs+' '+fmtNbs(r.nbs)+' '+r.nd))}"${nbs===r.nbs||rows.length===1?' open':''}><summary><span class="mono">NBS ${r.nbs}</span> — ${esc(r.nd)} <span class="mute" style="font-weight:400;font-size:13.5px">· cClassTrib ${r.cc.join(' ou ')}</span></summary><div>
+    <dl class="kv" style="margin-top:0"><dt>Código de tributação nacional (cTribNac)</dt><dd><b class="mono">${ct}</b> + 2 dígitos do subitem na lista nacional</dd>
+    <dt>NBS (cNBS)</dt><dd><b class="mono">${fmtNbs(r.nbs)}</b> <span class="mute">(${r.nbs})</span></dd>
+    <dt>Indicador da operação (cIndOp)</dt><dd><b class="mono">${io.c}</b>${io.loc?`<br><span class="mute" style="font-size:14px">Local de incidência do IBS: ${esc(io.loc.charAt(0).toUpperCase()+io.loc.slice(1))}</span>`:''}${io.note?`<br><span class="tag warn" style="white-space:normal;margin-top:4px">${esc(io.note)}</span>`:''}${io.rest.length?`<br><span class="mute" style="font-size:13.5px">Outras variantes previstas para este NBS: <span class="mono">${io.rest.join(', ')}</span></span>`:''}</dd>
+    ${an.length?`<dt>Anexo da LC 214</dt><dd>${an.map(a=>`${esc(R.anexos[a.k].f)}, item ${esc(a.i)}`).join('; ')}</dd>`:''}
+    <dt>Opção de CST / cClassTrib</dt><dd><div class="opts" style="margin-top:0">${ccs.map(c=>optCard(c,y,base,r.i+':'+c.c)).join('')}</div></dd></dl></div></details>`}).join('');
+  $('outS').innerHTML=`<div class="res">${head}<div><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end;margin:6px 0 10px"><div><h2>Como preencher a NFS-e</h2><p class="mute" style="margin:0;font-size:14.5px">${rows.length} opç${rows.length>1?'ões':'ão'} de NBS para este item</p></div>${rows.length>3?'<input id="fNbs" placeholder="Filtrar por NBS ou descrição" style="max-width:320px">':''}</div>${al}${opn?'<div style="margin-top:10px">'+opn+'</div>':''}<div style="display:grid;gap:10px;margin-top:12px">${opts}</div></div></div>`;
+  const f=$('fNbs');if(f)f.addEventListener('input',()=>{const t=norm(f.value).split(/\s+/).filter(Boolean);document.querySelectorAll('.nb').forEach(d=>{d.hidden=!t.every(w=>d.dataset.f.includes(w))})});
+  if(nbs)document.querySelector('.nb[open]')?.scrollIntoView({block:'center'});
+}
+
+
+/* ---------- visualizar na nota (DANFSe simulado) ---------- */
+let NOTA=null,DL=null;
+const STANDALONE=!window.claude||!window.claude.use;
+if(STANDALONE){DL='anchor';$('pdfB').hidden=false}
+else{try{window.claude.use('downloads').then(d=>{DL=d;$('pdfB').hidden=!d}).catch(()=>{})}catch(e){}}
+const num=v=>{const n=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return isFinite(n)&&n>0?n:null};
+function openNota(key){
+  const [ri,c]=key.split(':');const r=NFR[+ri];NOTA={r,cc:CCM.get(c)};
+  $('snBox').hidden=$('regs').value!=='sn';$('pdfMsg').textContent='';
+  renderNota();$('ov').hidden=false;document.body.style.overflow='hidden';$('mdX').focus();
+}
+function closeNota(){$('ov').hidden=true;document.body.style.overflow='';NOTA=null}
+function F(l,v,o=''){return `<div class="f ${o}"><small>${l}</small><span>${v??''}</span></div>`}
+function notaData(){
+  const {r,cc}=NOTA,y=yearS(),d=$('dts').value||today(),sn=$('regs').value==='sn',on=$('tps').value==='on',ex=$('adq').value==='ex';
+  const io=indOp(r.io),ct=r.it.replace('.',''),rt=rates(cc,y);
+  const snC=num($('snC').value),snI=num($('snI').value);
+  const fC=1-cc.pC/100,fI=1-cc.pI/100,pad=/Padrão/.test(cc.tipo);
+  let aC='',eC='',aU='',eU='',aM='',eM='';
+  if(sn&&(snC||snI)){aC=snC?pct(snC):'';eC=snC?pct(snC*fC):'';aU=snI?pct(snI)+' (total)':'';eU=snI?pct(snI*fI)+' (total)':''}
+  else if(sn){aC=aU='Partilha do DAS'}
+  else if(pad&&y<=2026){aC='0,9%';eC=pct(.9*fC);aU='0,1%';eU=pct(.1*fI);aM='0%';eM='0%'}
+  else if(pad&&y<=2028){aC='Referência − 0,1 p.p.';eC=cc.pC?`× ${pct(100-cc.pC)}`:'';aU='0,05%';eU=pct(.05*fI);aM='0,05%';eM=pct(.05*fI)}
+  else if(pad){aC='Referência';aU=aM='Referência × transição'}
+  else{aC=aU=rt.txt}
+  const red=cc.pI===cc.pC?(cc.pI?pct(cc.pI):'Sem redução'):`IBS ${pct(cc.pI)} · CBS ${pct(cc.pC)}`;
+  return {r,cc,y,d,sn,on,ex,io,ct,red,aC,eC,aU,eU,aM,eM,comp:d.slice(5,7)+'/'+d.slice(0,4)};
+}
+function renderNota(){
+  const D=notaData(),{r,cc}=D,H='h';
+  const info=[`Código de tributação nacional: complete "${D.ct}__" com os 2 dígitos do subitem na lista nacional da NFS-e.`,
+    `NBS ${r.nbs}: ${r.nd}.`,`CST ${cc.cst} · cClassTrib ${cc.c}: ${cc.nome} Redução: ${D.red}.`,
+    `Indicador da operação ${D.io.c}${D.io.loc?' · local de incidência do IBS: '+D.io.loc:''}.`,
+    `Operação ${D.on?'onerosa':'não onerosa'}, adquirente ${D.ex?'no exterior':'no país'}, competência ${D.comp}; quem emite: ${D.sn?'Simples Nacional':'regime regular'}.`];
+  if(D.sn)info.push('Optante do Simples Nacional: CST e cClassTrib seguem a mesma tabela; a alíquota do IBS e da CBS vem da partilha do DAS. Confira na nota técnica vigente desde quando o grupo IBS/CBS é exigido na NFS-e do optante.');
+  if(D.y<=2026)info.push('2026 é fase de teste: IBS e CBS são destacados e o recolhimento é dispensado para quem cumpre as obrigações acessórias (LC 214/2025, art. 348).');
+  info.push('Valores em R$ não são simulados: base de cálculo, valores apurados e totais são calculados na emissão.');
+  const now=new Date().toLocaleDateString('pt-BR');
+  $('dz').innerHTML=`<div class="wm">SEM VALOR FISCAL</div>
+  <div class="dh"><img src="logo.png" alt="Global Contábil"><div><h3>Simulação da NFS-e</h3><p>Leiaute do DANFSe · orientação de preenchimento, sem valor fiscal</p></div><div class="r"><b>Global Contábil</b>Gerado em ${now}</div></div>
+  <div class="g4" style="margin-top:6px">${F('Chave de acesso da NFS-e','','w4')}${F('Número da NFS-e')}${F('Competência da NFS-e',D.comp,H)}${F('Data e hora da emissão')}${F('Situação da NFS-e')}${F('Número da DPS')}${F('Série da DPS')}${F('Data e hora da DPS')}${F('Finalidade')}</div>
+  <div class="sec g4">${F('','Prestador / fornecedor','t')}${F('CNPJ / CPF / NIF')}${F('Inscrição municipal')}${F('Telefone')}${F('Nome / nome empresarial','','w2')}${F('Município / UF')}${F('CEP')}
+    ${F('Simples Nacional na data de competência',D.sn?'Optante (ME/EPP)':'Não optante',H+' w2')}${F('Regime de apuração do IBS/CBS',D.sn?'IBS e CBS apurados pelo Simples Nacional':'Regime regular',H+' w2')}</div>
+  <div class="sec g4">${F('','Tomador / adquirente','t')}${F(D.ex?'NIF (exterior)':'CNPJ / CPF',D.ex?'Adquirente no exterior':'',D.ex?H:'')}${F('Inscrição municipal')}${F('Telefone')}${F('Nome / nome empresarial','','w2')}${F('Município / UF / país')}${F('E-mail')}</div>
+  <div class="sec g4">${F('','Serviço prestado','t')}${F('Código de tributação nacional',esc(D.ct)+'__',H)}${F('Código da NBS',esc(fmtNbs(r.nbs))+' ('+esc(r.nbs)+')',H)}${F('Local da prestação / UF / país')}
+    ${F('Descrição do código de tributação nacional',esc(NF.itens[r.it]),H+' w4')}${F('Descrição da NBS',esc(r.nd),H+' w4')}${F('Descrição do serviço','','w4')}</div>
+  <div class="sec g4">${F('','Tributação municipal (ISSQN)','t')}${F('Tributação do ISSQN')}${F('Município de incidência')}${F('Alíquota do ISSQN')}${F('Base de cálculo','R$')}${F('Valor do ISSQN','R$')}${F('Retenção do ISSQN')}${F('Regime especial')}</div>
+  <div class="sec g4">${F('','IBS / CBS','t')}${F('Indicador da operação (cIndOp)',esc(D.io.c),H)}${F('Local de incidência do IBS',esc(D.io.loc||''),H)}${F('Situação tributária (CST)',esc(cc.cst),H)}
+    ${F('Classificação tributária (cClassTrib)',esc(cc.c),H)}${F('Redução de alíquota (pRedAliq)',esc(D.red),H)}${F('Base de cálculo IBS/CBS','R$')}${F('Tipo de alíquota',esc(cc.tipo),H)}
+    ${F(D.sn?'Alíquota IBS (pIBSSN)':'Alíquota IBS UF',esc(D.aU),D.aU?H:'')}${F('Alíquota efetiva IBS'+(D.sn?'':' UF'),esc(D.eU),D.eU?H:'')}${D.sn?'':F('Alíquota IBS Mun',esc(D.aM),D.aM?H:'')+F('Alíquota efetiva IBS Mun',esc(D.eM),D.eM?H:'')}${F('Valor apurado IBS','R$')}
+    ${F(D.sn?'Alíquota CBS (pCBSSN)':'Alíquota CBS',esc(D.aC),D.aC?H:'')}${F('Alíquota efetiva CBS',esc(D.eC),D.eC?H:'')}${F('Valor apurado CBS','R$')}</div>
+  <div class="sec g4">${F('','Valor total da NFS-e','t')}${F('Valor da operação / serviço','R$')}${F('Desconto incondicionado','R$')}${F('Desconto condicionado','R$')}${F('Total das retenções','R$')}${F('Valor líquido da NFS-e','R$')}${F('Total do IBS/CBS','R$')}${F('Líquido + IBS/CBS','R$')}</div>
+  <div class="sec"><b style="font-size:12.5px">INFORMAÇÕES COMPLEMENTARES</b><ul>${info.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+  <div class="ft">Simulação para orientação. Não é NFS-e nem DANFSe: não tem número, chave de acesso nem QR Code. Os campos destacados vêm da Consulta IBS/CBS; os demais são preenchidos na emissão. Fontes: correlação LC 116 × NBS × cIndOp × cClassTrib e tabela de CST/cClassTrib (${esc($('vCct').textContent)}).</div>`;
+  NOTA.txt=`SIMULAÇÃO DA NFS-e — campos de orientação\nCompetência: ${D.comp}\nCódigo de tributação nacional: ${D.ct}__\nNBS: ${fmtNbs(r.nbs)} (${r.nbs})\ncIndOp: ${D.io.c}${D.io.loc?' ('+D.io.loc+')':''}\nCST IBS/CBS: ${cc.cst}\ncClassTrib: ${cc.c}\nRedução (pRedAliq): ${D.red}\n${D.sn?'pCBSSN':'Alíquota CBS'}: ${D.aC||'—'} · efetiva ${D.eC||'—'}\n${D.sn?'pIBSSN':'Alíquota IBS UF'}: ${D.aU||'—'} · efetiva ${D.eU||'—'}${D.sn?'':`\nAlíquota IBS Mun: ${D.aM||'—'} · efetiva ${D.eM||'—'}`}`;
+}
+function loadJS(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function pdfNota(btn){
+  const o=btn.textContent;btn.disabled=true;btn.textContent='Gerando PDF…';$('pdfMsg').textContent='';
+  try{
+    if(!window.html2canvas)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!window.jspdf)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const el=$('dz'),w0=el.style.width;el.style.width='820px';
+    const cv=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true});el.style.width=w0;
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4'});
+    const W=190,Hpg=277,h=cv.height*W/cv.width;const img=cv.toDataURL('image/jpeg',0.92);
+    let y=0;while(y<h){if(y>0)pdf.addPage();pdf.addImage(img,'JPEG',10,10-y,W,h);y+=Hpg}
+    const r=NOTA.r;const name=`Simulacao NFS-e ${r.it.replace('.','')} NBS ${fmtNbs(r.nbs)} ${NOTA.cc.c}.pdf`;
+    if(DL==='anchor'){const u=URL.createObjectURL(pdf.output('blob'));const l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+    else await DL.save({filename:name,data:pdf.output('arraybuffer')});
+    $('pdfMsg').textContent='PDF salvo.';
+  }catch(e){const c=e&&e.code;$('pdfMsg').textContent=c==='declined'?'Download cancelado.':c==='rate_limited'?'Aguarde um instante e tente de novo.':(c==='unavailable'||c==='host_unavailable')?'Download indisponível aqui. Abra a página no navegador de um computador.':'Não foi possível gerar o PDF.';if(c==='unavailable')btn.hidden=true}
+  finally{btn.disabled=false;btn.textContent=o}
+}
+$('mdX').onclick=closeNota;$('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeNota()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)closeNota()});
+['snC','snI'].forEach(id=>$(id).addEventListener('input',()=>{if(NOTA)renderNota()}));
+$('pdfB').onclick=e=>pdfNota(e.currentTarget);
+$('cpN').onclick=e=>copy(NOTA.txt,e.currentTarget);
+
+/* ---------- utilidades ---------- */
+function renderRecent(){$('recBox').hidden=!S.recent.length;$('recent').innerHTML=S.recent.map((r,i)=>`<button class="b s" data-rec="${i}">${esc(r.l)}</button>`).join('')}
+async function copy(txt,btn){const o=btn.textContent;try{await navigator.clipboard.writeText(txt);btn.textContent='Copiado'}catch(e){const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();btn.textContent=ok?'Copiado':'Não foi possível copiar'}setTimeout(()=>btn.textContent=o,1600)}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.copy)copy(b.dataset.copy==='fields'?cur.fields:report(),b);
+  else if(b.dataset.copytxt)copy(b.dataset.copytxt,b);
+  else if(b.dataset.nota)openNota(b.dataset.nota);
+  else if(b.dataset.use){const [hi,oi]=b.dataset.use.split(':').map(Number);const h=cur.hits[hi];cur.sel={h,o:h.opts[oi]};renderP();document.querySelector('.fill')?.scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(b.dataset.rec){const r=S.recent[+b.dataset.rec];if(r.t==='P'){tab('P');$('q').value=fmtN(r.q);chosen=null;runP()}else{tab('S');$('qs').value=r.q;chosenS=null;runS()}window.scrollTo({top:0,behavior:'smooth'})}
+});
+$('fP').addEventListener('submit',e=>{e.preventDefault();$('acP').hidden=true;runP()});
+$('fS').addEventListener('submit',e=>{e.preventDefault();if(acSS>=0&&!$('acS').hidden)pickS(acSS);else runS()});
+['doc','dt','reg','buy'].forEach(id=>$(id).addEventListener('change',()=>{if(cur)runP()}));
+$('dsc').addEventListener('change',()=>{if(cur)runP()});
+['dts','regs','tps','adq'].forEach(id=>$(id).addEventListener('change',()=>{if(curS)renderS()}));
+$('clr').onclick=()=>{$('fP').reset();$('outP').innerHTML='';cur=null;chosen=null;$('q').focus()};
+$('clrS').onclick=()=>{$('fS').reset();$('outS').innerHTML='';curS=null;chosenS=null;$('qs').focus()};
+}
+</script>
+</body>
+</html>
